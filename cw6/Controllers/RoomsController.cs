@@ -37,7 +37,12 @@ public class RoomsController : ControllerBase
     [HttpGet("{id:int}")]
     public ActionResult<Room> GetById(int id)
     {
-        return Ok(Rooms.FirstOrDefault(r => r.Id == id));
+        Room r = Rooms.Find(r => r.Id == id);
+        if (r == null)
+        {
+            return NotFound();
+        }
+        return Ok(r);
     }
 
     [HttpGet("building/{buildingCode}")]
@@ -51,13 +56,17 @@ public class RoomsController : ControllerBase
                 r.Add(room);
             }
         }
+
+        if (r.Count == 0)
+        {
+            return NotFound();
+        }
         return Ok(r);
     }
 
     [HttpPost]
     public IActionResult CreateRoom([FromBody] Room newRoom)
     {
-        
         newRoom.Id = Rooms.Any() ? Rooms.Max(r => r.Id) + 1 : 1;
 
         Rooms.Add(newRoom);
@@ -68,11 +77,11 @@ public class RoomsController : ControllerBase
     [HttpPut("{id}")]
     public IActionResult UpdateRoom(int id, [FromBody] Room updatedRoom)
     {
-        var existingRoom = Rooms.FirstOrDefault(r => r.Id == id);
+        var existingRoom = Rooms.Find(r => r.Id == id);
 
         if (existingRoom == null)
         {
-            return NotFound($"Nie znaleziono pokoju o Id {id}");
+            return NotFound();
         }
         
         existingRoom.Name = updatedRoom.Name;
@@ -85,9 +94,27 @@ public class RoomsController : ControllerBase
         
         return NoContent(); 
     }
+
+    [HttpDelete("{id}")]
+    public IActionResult DeleteRoom(int id)
+    {
+        var existingRoom = Rooms.Find(r => r.Id == id);
+
+        if (ReservationController.Reservations.Any(r => r.RoomId == id))
+        {
+            return Conflict("Dla sali istnieją rezerwacje!");
+        }
+        
+        if (existingRoom != null)
+        {
+            Rooms.Remove(existingRoom);
+            return NoContent();
+        }
+        return NotFound();
+    }
     
     
-    static List<Room> Rooms = new List<Room>
+    public static List<Room> Rooms = new List<Room>
     {
         new Room { Id = 1, Name = "Sala Błękitna", BuildingCode = "HQ-01", Floor = 1, Capacity = 12, HasProjector = true, IsActive = true },
         new Room { Id = 2, Name = "Gabinet Ciszy", BuildingCode = "HQ-01", Floor = 2, Capacity = 2, HasProjector = false, IsActive = true },
